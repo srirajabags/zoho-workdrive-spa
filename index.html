@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zoho Client-Based Authentication</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <div id="main-container" class="w-full max-w-xl p-8 bg-white rounded-xl shadow-lg">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">Zoho OAuth 2.0 Client-based Flow</h1>
+        <p class="text-center text-gray-600 mb-8">
+            This example demonstrates the Implicit Flow for single-page applications. It retrieves an access token and uses it to fetch user details.
+        </p>
+
+        <!-- Login Section -->
+        <div id="login-section" class="flex flex-col items-center">
+            <button id="login-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition-colors duration-300 transform hover:scale-105">
+                Login with Zoho
+            </button>
+            <p class="text-sm text-gray-500 mt-4">Click the button to be redirected to Zoho for authentication.</p>
+        </div>
+
+        <!-- User Info Section -->
+        <div id="user-info-section" class="hidden flex flex-col items-center mt-8">
+            <div class="bg-gray-100 p-6 rounded-lg w-full text-left shadow-inner">
+                <h2 class="text-xl font-semibold mb-4 text-gray-700">User Information</h2>
+                <div id="user-details" class="space-y-2 text-gray-600">
+                    <p><strong>Name:</strong> <span id="user-name"></span></p>
+                    <p><strong>Email:</strong> <span id="user-email"></span></p>
+                    <p><strong>ZUID:</strong> <span id="user-zuid"></span></p>
+                    <p><strong>Access Token:</strong> <span id="access-token" class="break-all text-sm font-mono text-gray-700"></span></p>
+                </div>
+            </div>
+            <button id="logout-btn" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded-lg mt-6 shadow-md transition-colors duration-300">
+                Logout
+            </button>
+        </div>
+
+        <!-- Message Box for Alerts -->
+        <div id="message-box" class="fixed bottom-4 left-1/2 -translate-x-1/2 w-80 p-4 rounded-lg text-center font-semibold text-white shadow-lg transition-transform duration-300 transform scale-0" style="background-color: #3b82f6;">
+            <p id="message-text"></p>
+        </div>
+    </div>
+
+    <script>
+        // Use your actual Client ID and Redirect URI from the Zoho API Console.
+        // The Redirect URI MUST be exactly the same as the one you registered.
+        // For local testing, this is often "http://127.0.0.1:5500/your-file-name.html" or similar.
+        const CLIENT_ID = 'YOUR_CLIENT_ID';
+        const REDIRECT_URI = 'YOUR_REDIRECT_URI'; // e.g., 'http://127.0.0.1:5500/zoho-auth-app.html'
+        const SCOPE = 'AaaServer.profile.Read'; // Example scope to read user profile info
+        const AUTH_URL = `https://accounts.zoho.com/oauth/v2/auth?response_type=token&client_id=${CLIENT_ID}&redirect_uri=${REDIRECT_URI}&scope=${SCOPE}`;
+
+        const loginBtn = document.getElementById('login-btn');
+        const logoutBtn = document.getElementById('logout-btn');
+        const loginSection = document.getElementById('login-section');
+        const userInfoSection = document.getElementById('user-info-section');
+        const userDetails = document.getElementById('user-details');
+        const messageBox = document.getElementById('message-box');
+        const messageText = document.getElementById('message-text');
+
+        // Function to show a temporary message box
+        function showMessage(message) {
+            messageText.textContent = message;
+            messageBox.style.transform = 'scale(1)';
+            messageBox.style.opacity = '1';
+            setTimeout(() => {
+                messageBox.style.transform = 'scale(0)';
+                messageBox.style.opacity = '0';
+            }, 3000);
+        }
+
+        // Handle the login button click to open a new pop-up window
+        loginBtn.addEventListener('click', () => {
+            if (CLIENT_ID === 'YOUR_CLIENT_ID' || REDIRECT_URI === 'YOUR_REDIRECT_URI') {
+                showMessage("Please update the CLIENT_ID and REDIRECT_URI in the code.");
+                return;
+            }
+            // Open the Zoho auth URL in a new pop-up window
+            window.open(AUTH_URL, '_blank', 'width=500,height=600');
+        });
+
+        // Handle the logout button click
+        logoutBtn.addEventListener('click', () => {
+            // Clear the access token from the URL hash and localStorage
+            localStorage.removeItem('zoho_access_token');
+            // Show the login section and hide the user info section
+            loginSection.classList.remove('hidden');
+            userInfoSection.classList.add('hidden');
+            showMessage("Logged out successfully.");
+        });
+
+        // Function to make a sample API call to get user info
+        async function fetchUserInfo(accessToken) {
+            const apiDomain = 'https://accounts.zoho.com'; // Use the domain from the auth response if available
+            const url = `${apiDomain}/oauth/user/info`;
+
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Zoho-oauthtoken ${accessToken}`
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+
+                const data = await response.json();
+                return data;
+            } catch (error) {
+                console.error('Error fetching user info:', error);
+                showMessage("Failed to fetch user info. Token might be invalid or expired.");
+                return null;
+            }
+        }
+
+        // Function to handle the callback from the pop-up window
+        async function handlePopUpCallback(accessToken) {
+            // Store the access token for later use
+            localStorage.setItem('zoho_access_token', accessToken);
+
+            // Hide login and show user info section
+            loginSection.classList.add('hidden');
+            userInfoSection.classList.remove('hidden');
+
+            // Fetch user information using the access token
+            const userInfo = await fetchUserInfo(accessToken);
+            if (userInfo) {
+                document.getElementById('user-name').textContent = userInfo.display_name || 'N/A';
+                document.getElementById('user-email').textContent = userInfo.email || 'N/A';
+                document.getElementById('user-zuid').textContent = userInfo.zuid || 'N/A';
+                document.getElementById('access-token').textContent = accessToken;
+            } else {
+                document.getElementById('user-details').innerHTML = '<p class="text-red-500">Could not retrieve user details.</p>';
+            }
+
+            showMessage("Login successful!");
+        }
+
+        // Add a listener in the main window to receive the token from the pop-up
+        window.addEventListener('message', async (event) => {
+            // Ensure the message is from a trusted origin and contains the expected data
+            if (event.data && event.data.type === 'zohoAuthToken') {
+                const accessToken = event.data.accessToken;
+                if (accessToken) {
+                    handlePopUpCallback(accessToken);
+                }
+            }
+        });
+
+        // Check for a stored token on page load
+        window.addEventListener('load', async () => {
+            const storedToken = localStorage.getItem('zoho_access_token');
+            if (storedToken) {
+                // Check if the token is still valid by fetching user info
+                const userInfo = await fetchUserInfo(storedToken);
+                if (userInfo) {
+                    loginSection.classList.add('hidden');
+                    userInfoSection.classList.remove('hidden');
+                    document.getElementById('user-name').textContent = userInfo.display_name || 'N/A';
+                    document.getElementById('user-email').textContent = userInfo.email || 'N/A';
+                    document.getElementById('user-zuid').textContent = userInfo.zuid || 'N/A';
+                    document.getElementById('access-token').textContent = storedToken;
+                    showMessage("Access token found. Already logged in.");
+                } else {
+                     // Token is expired or invalid, clear it
+                     localStorage.removeItem('zoho_access_token');
+                     showMessage("Session expired. Please log in again.");
+                }
+            }
+        });
+
+        // ** Code to run in the pop-up window context **
+        // This part of the script handles the redirect URL logic specifically for the pop-up
+        const hash = window.location.hash.substring(1);
+        const params = new URLSearchParams(hash);
+        const accessToken = params.get('access_token');
+
+        if (accessToken && window.opener) {
+            // Send the token back to the parent window
+            window.opener.postMessage({ type: 'zohoAuthToken', accessToken: accessToken }, window.location.origin);
+            // Close the pop-up window
+            window.close();
+        }
+
+    </script>
+</body>
+</html>
