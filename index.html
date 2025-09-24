@@ -190,7 +190,7 @@
 
         if (accessToken && window.opener) {
             // Send the token back to the parent window
-            window.opener.postMessage({ type: 'zohoAuthToken', accessToken: accessToken }, window.location.origin);
+            window.opener.postMessage({ type: 'zohoAuthToken', accessToken: accessToken }, "*");
             // Close the pop-up window
             window.close();
         }
